@@ -304,6 +304,13 @@ test("gallery preserves the keyboard target on timer ticks and close; reduced mo
   assert.deepEqual(delays(), [2800]);
 });
 
+test("the 3D video strip cannot be scrolled out of alignment by native snapping", () => {
+  const css = source("assets/gallery-wall.css");
+  const stage = css.match(/\.home-video-strip\.is-3d \.home-video-strip-stage\s*\{([^}]*)\}/)[1];
+  assert.match(stage, /scroll-snap-type:\s*none/);
+  assert.match(stage, /overflow:\s*clip/);
+});
+
 test("video strip keeps native lazy images and manual arrows with reduced motion", () => {
   const { document, context, timers } = environment();
   const strip = element(document);
@@ -321,18 +328,50 @@ test("video strip keeps native lazy images and manual arrows with reduced motion
   document.querySelector = (selector) => ({ ".home-video-strip": strip, ".video-strip-prev": previous, ".video-strip-next": next })[selector] || null;
   let reduced = true;
   context.matchMedia = () => ({ matches: reduced });
-  context.requestIdleCallback = (callback) => callback();
+  let visibility;
+  context.IntersectionObserver = class {
+    constructor(callback) { visibility = callback; }
+    observe(target) { assert.equal(target, strip); }
+  };
   vm.runInNewContext(source("assets/video-gallery-link.js"), context);
   assert.equal(timers.size, 0);
   next.emit("click");
-  assert.equal(cards[37].dataset.position, "0", "arrows must work with reduced motion enabled");
+  assert.equal(cards[1].dataset.position, "0", "Next follows the featured order with reduced motion");
   assert.ok(cards.every((card) => card.image.attributes.loading === "lazy"));
-  reduced = false;
   previous.emit("click");
   assert.equal(cards[0].dataset.position, "0");
+  previous.emit("click");
+  assert.equal(cards.at(-1).dataset.position, "0");
+  const pointer = { isPrimary: true, button: 0, pointerId: 1, clientX: 150, clientY: 30,
+    target: { setPointerCapture() {} }, preventDefault() {} };
+  strip.style.removeProperty = () => {};
+  for (const [pointerType, dx, expected] of [["mouse", -90, 0], ["touch", 90, 37], ["touch", -95, 0]]) {
+    strip.emit("pointerdown", { ...pointer, pointerType });
+    const end = { ...pointer, pointerType, clientX: pointer.clientX + dx };
+    strip.emit("pointermove", end);
+    strip.emit("pointerup", { ...end, type: "pointerup" });
+    assert.equal(cards[expected].dataset.position, "0");
+    assert.deepEqual(cards.filter(card => card.tabIndex === 0), [cards[expected]]);
+    let blocked = false;
+    strip.emit("click", { detail: 1, preventDefault() { blocked = true; } });
+    assert.ok(blocked, "dragging must not open the link");
+  }
+  reduced = false;
+  visibility([{ intersectionRatio: 0.1 }]);
+  assert.equal(timers.size, 0);
+  visibility([{ intersectionRatio: 1 }]);
+  assert.equal(timers.size, 1);
   cards[0].focus();
   [...timers.values()][0].callback();
   assert.equal(cards[0].dataset.position, "0", "autoplay must not hide the focused link");
+  document.activeElement = null;
+  [...timers.values()][0].callback();
+  assert.equal(cards[1].dataset.position, "0");
+  strip.emit("intro-ended");
+  assert.equal(cards[0].dataset.position, "0", "show the top choice after the opening video ends");
+  assert.equal(timers.size, 1);
+  visibility([{ intersectionRatio: 0 }]);
+  assert.equal(timers.size, 0);
 });
 
 test("all four review controllers pause while a reader has focus or the full review dialog open", () => {

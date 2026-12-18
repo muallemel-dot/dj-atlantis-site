@@ -30,8 +30,8 @@ APPROVED_WORKFLOW = {
     "backup_body": "יש לי ציוד כפול לגיבוי, כדי להוסיף שכבת היערכות אם ציוד מסוים דורש החלפה. זו הכנה מקצועית, בלי הבטחה שאף תקלה לא יכולה לקרות.",
 }
 CITY_NAME_OVERRIDES = {
-    "דיגיי-תקליטן-חרדי-דתי-לאומי-ביתר-עילית": 'בית"ר עילית',
-    "דיגיי-תקליטן-חרדי-דתי-לאומי-כפר-חבד": 'כפר חב"ד',
+    "דיגיי-תקליטן-חרדי-דתי-לאומי-ביתר-עילית": 'ביתר עילית',
+    "דיגיי-תקליטן-חרדי-דתי-לאומי-כפר-חבד": 'כפר חבד',
 }
 
 
@@ -155,6 +155,9 @@ def homepage_videos(home: str, cities: list[dict]) -> tuple[str, dict[str, list[
         if city not in mapping:
             raise RuntimeError(f"עיר לא מוכרת בנתוני הסרטונים: {city}")
         for video in videos:
+            if video.get("featured"):
+                mapping[city].append(items[0])
+                continue
             item = {"id": video["id"], "title": video["title"]}
             if (item["id"], item["title"]) not in available:
                 raise RuntimeError(f"הסרטון אינו תואם לגלריה הראשית: {city} / {item['id']}")
@@ -264,10 +267,10 @@ def build(CITY: dict, template: str, home: str, featured_video: str, video_mappi
         "breadcrumbs",
     )
 
+    hero_art = home_fragment(home, '<div class="hero-bg"').split("<h1", 1)[0].rstrip()
+    hero_art = hero_art.replace('"assets/', '"../../assets/')
     hero = f'''<section class="hero ashdod-hero" aria-labelledby="page-title">
-      <div class="hero-in hero-grid">
-        <div class="ashdod-hero-copy">
-          <p class="kicker">אלי מועלם | DJ ATLANTIS</p>
+      {hero_art}
           <h1 id="page-title">{escape(CITY["h1"])}</h1>
           <p class="lead">{escape(CITY["description"])}</p>
           <p class="ashdod-hero-note">בעמוד הזה תוכלו להכיר אותי, לצפות ברגעים אמיתיים מחתונות, חינות, בר מצוות ואירועים ולהבין איך אני מתאים את המוזיקה לזוג, למשפחה ולקהל.</p>
@@ -275,10 +278,6 @@ def build(CITY: dict, template: str, home: str, featured_video: str, video_mappi
             <a class="btn gold" href="{whatsapp}" target="_blank" rel="noopener">בדיקת תאריך בוואטסאפ</a>
           </div>
         </div>
-        <figure class="ashdod-hero-photo">
-          <img src="../../assets/gallery-atlantis/event-53.jpg" width="853" height="1280" alt="אלי מועלם DJ ATLANTIS עובד בעמדת הדיג׳יי באירוע">
-          <figcaption>DJ ATLANTIS</figcaption>
-        </figure>
       </div>
     </section>'''
     page = replace_one(page, r'<section class="hero ashdod-hero".*?</section>', hero, "hero")
@@ -291,7 +290,7 @@ def build(CITY: dict, template: str, home: str, featured_video: str, video_mappi
     video_intro = f"מתכננים אירוע באזור {city}? קבלו טעימה מהמוזיקה ומהאווירה שאני מביא לרחבה. הסרטונים הבאים מציגים אירועים מהאולמות וגני אירועים הטובים בארץ."
     if local_videos:
         frames = "".join(video_frame(item) for item in local_videos)
-        video_kicker = "תיעוד מקומי"
+        video_kicker = "תיעוד מהאירועים שלי"
     else:
         frames = f'<div class="ashdod-video-frame" style="grid-column:1/-1">{featured_video}</div>'
         video_kicker = "גלריית אירועים"

@@ -1,0 +1,108 @@
+/* Service, region, landing and video pages use the same colors and type as the home page. */
+html { scroll-padding-top: 84px; }
+body { background: var(--bg); }
+.header .header-inner { flex-direction: row; }
+.kicker, .btn, summary, .text-link, .internal a, .toc a, .event-details dt { font-weight: 700; }
+.btn, .local-video-link, .local-video-gallery-link {
+  min-height: 50px;
+  border-radius: 22px;
+  border-color: var(--edge);
+  text-align: center;
+  line-height: 1.3;
+}
+.btn-gold, .btn.gold, .local-video-link, .local-video-gallery-link, .a11y-widget summary {
+  color: var(--ink);
+  background: var(--primary-fill);
+  box-shadow: 0 7px 26px var(--glow);
+  border-color: var(--edge);
+}
+.btn-dark, .btn.dark { background: var(--panel); color: var(--ice); }
+.btn:is(:hover, :focus-visible) { border-color: var(--ice); box-shadow: 0 8px 26px var(--glow); }
+button.btn { cursor: pointer; font-size: 17px; }
+
+/* Replace the old poster and its two-column grid with the shared photo. */
+.hero.ashdod-hero { display: block; min-height: 0; margin: 0; overflow: hidden; }
+.ashdod-hero::before { content: none; }
+.ashdod-hero .hero-inner { display: block; width: auto; margin: 0; padding: 0; }
+.ashdod-hero .buttons, .ashdod-hero .btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.ashdod-hero .lead { text-wrap: pretty; }
+.ashdod-hero .ashdod-hero-note { font-size: 16px; line-height: 1.55; }
+.service-intro {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 4vw, 54px);
+  width: min(960px, 100% - 40px);
+  margin: 18px auto 36px;
+}
+.service-intro img {
+  width: clamp(155px, 18vw, 216px);
+  height: auto;
+  mask-image: radial-gradient(ellipse 66% 65%, #000 62%, transparent 100%);
+}
+.service-intro h2 { font-size: clamp(26px, 3vw, 38px); margin-bottom: 10px; }
+.service-intro p { margin: 0; color: var(--muted); line-height: 1.6; }
+.trust, .a11y-panel { background: var(--bg-deep); border-color: var(--edge); }
+.trust-inner strong { color: var(--ice); }
+.section:not(.ashdod-section), main > .toc, main > .content, main > .faq, main > .links,
+main > .contact, section.content-section:not(.gallery-wall-demo, .video-showcase-section) {
+  background: linear-gradient(145deg, var(--panel), var(--bg-deep));
+  border-color: var(--edge);
+  margin-block: 26px;
+}
+.section:not(.ashdod-section) { width: min(1120px, 100% - 28px); margin-inline: auto; padding: clamp(22px, 4vw, 56px); }
+.article-block + .article-block, .section details, .local-video-card { border-color: var(--edge); }
+.toc a, .internal a { display: inline-flex; min-height: 44px; align-items: center; line-height: 1.35; }
+.meta-note, .footer, .seo-breadcrumbs, .breadcrumbs { color: var(--muted); }
+.footer { background: var(--bg-deep); }
+.review, .event-tags span { background: var(--glow); }
+.review-3d::before { background: radial-gradient(ellipse, var(--violet), transparent 64%); }
+.review-slide, .review-carousel-card { background: linear-gradient(145deg, var(--panel), var(--bg-deep)); border-color: var(--edge); }
+.review-3d .review-slide.active { box-shadow: var(--shadow), 0 0 42px var(--glow); }
+.review-carousel-dialog { background: var(--bg-deep); }
+.review-slide p { font-weight: 500; }
+input, select, textarea { min-width: 0; background: var(--bg-deep); border-color: var(--edge); }
+form label { min-width: 0; }
+input::placeholder, textarea::placeholder { color: #b2c1dc; }
+
+/* Keep the player close to the title on pages opened directly from the gallery. */
+.videos-main, .video-page-main, .event-main { padding-top: 6px; }
+.breadcrumbs { font-size: 14px; gap: 6px; margin-bottom: 14px; }
+.breadcrumbs a { color: var(--ice); font-weight: 600; }
+.video-brand { width: min(310px, 76%); margin-inline: auto; }
+.video-brand .kicker { margin-bottom: 20px; }
+.video-brand .hero-byline { font-size: 21px; margin-bottom: 7px; }
+.video-brand .hero-wave { height: 18px; }
+.videos-hero h1, .video-hero h1, .event-hero h1 {
+  font-size: clamp(28px, 4vw, 54px);
+  line-height: 1.14;
+  max-width: 940px;
+  margin-inline: auto;
+}
+.videos-hero .intro, .gallery-invite, .video-intro, .event-intro { font-weight: 500; color: var(--muted); }
+.video-frame, .video-watch-frame, .featured-event .video-player { box-shadow: 0 0 0 1px var(--edge), var(--shadow); }
+.event-tags span { color: var(--ice); font-weight: 600; }
+.video-card { background: var(--panel); }
+.video-card .video-copy { padding: 20px; }
+.video-card .text-link { margin-top: 10px; }
+.video-card h3 { font-size: 24px; }
+
+@media (min-width: 761px) and (max-width: 1399px) {
+  .ashdod-hero .buttons { padding-inline-start: max(0px, 90px - 5vw); }
+}
+@media (max-width: 760px) {
+  .ashdod-hero .buttons { justify-content: center; }
+  .ashdod-hero .btn { padding-inline: 16px; font-size: 16px; }
+  .event-main, .video-page-main, .videos-main { width: calc(100% - 28px); }
+  .video-brand { width: min(235px, 72%); }
+  .video-brand .hero-byline { font-size: 18px; }
+  .video-brand .kicker { margin-bottom: 14px; }
+  .video-frame, .video-watch-frame, .featured-event .video-player { border-radius: 16px; }
+  .video-grid, .contact-grid, .decision-grid { grid-template-columns: minmax(0, 1fr); }
+  .section:not(.ashdod-section) { padding: 26px 16px; }
+  .section p { font-size: 18px; }
+  .trust-inner strong { font-size: 18px; line-height: 1.3; display: block; }
+  .service-intro { flex-direction: column; text-align: center; }
+  .service-intro img { width: min(55vw, 210px); }
+  .service-intro p { font-size: 17px; }
+  .review-3d .review-slide, .review-3d .review-slide.active { padding-inline: 14px; }
+}

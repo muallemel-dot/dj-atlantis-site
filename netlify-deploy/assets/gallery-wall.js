@@ -87,6 +87,8 @@
   let wheelLocked = false;
   let wallAutoplay = null;
 
+  const mobile = matchMedia("(max-width: 720px)");
+  const mobileDelay = 3000;
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("a11y-reduced-motion");
 
   const stopWallAutoplay = () => {
@@ -100,7 +102,7 @@
       const bounds = wall.getBoundingClientRect();
       if (reducedMotion() || !dialog.hidden || document.hidden || wall.contains(document.activeElement) || bounds.bottom < 0 || bounds.top > innerHeight) return;
       rows.forEach((state, index) => setRowActive(state, state.active + (index === 1 ? -1 : 1)));
-    }, 2800);
+    }, mobile.matches ? mobileDelay : 2800);
   };
 
   const renderCarousel = () => {
@@ -136,7 +138,7 @@
     autoplay = setInterval(() => {
       carouselActive += 1;
       renderCarousel();
-    }, 2400);
+    }, mobile.matches ? mobileDelay : 2400);
   };
 
   const moveCarousel = (step) => {
@@ -198,12 +200,20 @@
       if (Math.abs(distance) <= 48) return;
       state.dragged = true;
       setRowActive(state, state.active + (distance < 0 ? 1 : -1));
+      if (mobile.matches) startWallAutoplay();
       setTimeout(() => { state.dragged = false; }, 0);
     });
   });
 
   let lastScrollY = window.scrollY;
+  mobile.addEventListener("change", () => {
+    lastScrollY = window.scrollY;
+    if (dialog.hidden) startWallAutoplay();
+    else startAutoplay();
+  });
+
   window.addEventListener("scroll", () => {
+    if (mobile.matches) return;
     const distance = window.scrollY - lastScrollY;
     const bounds = wall.getBoundingClientRect();
     if (reducedMotion() || !dialog.hidden || Math.abs(distance) < 72 || bounds.bottom < 0 || bounds.top > window.innerHeight || wall.contains(document.activeElement)) return;

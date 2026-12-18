@@ -116,11 +116,6 @@ figure.card .seo-profile-image {
 }
 
 @media (max-width: 760px) {
-  .top > .bar > nav,
-  .header > .header-inner > .nav {
-    display: none !important;
-  }
-
   .seo-whatsapp-float,
   .seo-call-float {
     width: 46px;

@@ -86,24 +86,30 @@
 
   const featured = document.querySelector(".featured-event");
   const featuredFacade = featured?.querySelector(".youtube-facade");
-  const selectedFacade = [...document.querySelectorAll(".video-card .youtube-facade")].find((facade) => facade.dataset.youtubeSrc.includes(`/embed/${selectedId}`));
+  const selectedFacade = [...document.querySelectorAll(".video-card .youtube-facade")].find((facade) => facade.dataset.youtubeSrc.includes(`/embed/${selectedId}?`));
   if (!featured || !featuredFacade || !selectedFacade) return;
 
   const selectedCard = selectedFacade.closest(".video-card");
-  if (!selectedCard) return;
-  featured.classList.add("is-selected");
-  const selectedTitle = selectedCard?.querySelector("h3")?.textContent?.trim() || selectedFacade.dataset.youtubeTitle;
-  const selectedImage = selectedFacade.querySelector("img")?.cloneNode(true);
+  const selectedTitle = selectedCard?.querySelector("h3");
+  const featuredTitle = featured.querySelector("#featured-title");
   const selectedLink = selectedCard?.querySelector(".text-link");
+  const featuredLink = featured.querySelector(".text-link");
+  if (!selectedTitle || !featuredTitle || !selectedLink || !featuredLink) return;
 
-  featuredFacade.dataset.youtubeSrc = selectedFacade.dataset.youtubeSrc;
-  featuredFacade.dataset.youtubeTitle = selectedFacade.dataset.youtubeTitle;
-  featuredFacade.setAttribute("aria-label", `הפעלת הסרטון: ${selectedTitle}`);
-  if (selectedImage) {
-    selectedImage.loading = "eager";
-    selectedImage.setAttribute("fetchpriority", "high");
-    featuredFacade.querySelector("img")?.replaceWith(selectedImage);
-  }
-  featured.querySelector("#featured-title").textContent = selectedTitle;
-  if (selectedLink) featured.querySelector(".text-link").href = selectedLink.href;
+  // Swap the two videos so a direct gallery link still leaves every film available once.
+  featured.classList.add("is-selected");
+  const poster = selectedFacade.querySelector("img");
+  const originalPoster = featuredFacade.querySelector("img");
+  poster?.setAttribute("loading", "eager");
+  poster?.setAttribute("fetchpriority", "high");
+  originalPoster?.setAttribute("loading", "lazy");
+  originalPoster?.removeAttribute("fetchpriority");
+  selectedFacade.replaceWith(featuredFacade);
+  featured.querySelector(".video-player").append(selectedFacade);
+  const originalTitle = featuredTitle.textContent;
+  featuredTitle.replaceChildren(...selectedTitle.childNodes);
+  selectedTitle.textContent = originalTitle;
+  selectedCard.querySelector(".event-tags")?.remove();
+  selectedLink.replaceWith(featuredLink);
+  featured.querySelector(".featured-copy").append(selectedLink);
 })();

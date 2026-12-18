@@ -12,6 +12,8 @@ CITY_ROOT = ROOT / "netlify-deploy" / "ערים"
 CITY_DATA = json.loads((ROOT / "data" / "city-template-data.json").read_text(encoding="utf-8"))
 VIDEO_DATA = json.loads((ROOT / "data" / "city-event-videos.json").read_text(encoding="utf-8"))["cities"]
 
+OPENING_VIDEO = {"id": "56w3EG6TlTE", "title": "משה ורננה | חתונה חרדית מודרנית בהפרדה באולמי הרמוזו במודיעין | DJ ATLANTIS"}
+
 
 def event_section(page: str) -> str:
     match = re.search(r'<section[^>]+id="event-video"[\s\S]*?</section>', page, re.I)
@@ -31,16 +33,26 @@ class CityVideoSectionsTest(unittest.TestCase):
             self.assertIn("הסרטונים הבאים מציגים אירועים מהאולמות וגני אירועים הטובים בארץ.", section)
             self.assertIn('<div class="home-video-strip"', section)
             local_videos = VIDEO_DATA.get(city["name"], [])[:2]
-            if local_videos:
-                self.assertEqual(section.count('class="ashdod-video-frame"'), len(local_videos))
-                for video in local_videos:
-                    self.assertIn(f'/embed/{video["id"]}?', section)
-                    self.assertIn(f'data-youtube-title="{video["title"]}"', section)
-            else:
-                self.assertEqual(section.count('class="ashdod-video-frame"'), 1)
-                self.assertIn('class="ashdod-video-list"', section)
-                self.assertIn('/embed/lY5yt_Ja710?', section)
-                self.assertIn('data-youtube-title="DJ ATLANTIS בחתונה חרדית מודרנית באולמי אדמה אשדוד"', section)
+            videos = [OPENING_VIDEO if video.get("featured") else video for video in local_videos] or [OPENING_VIDEO]
+            self.assertIn('class="ashdod-video-list"', section)
+            self.assertEqual(section.count('class="ashdod-video-frame"'), len(videos))
+            self.assertEqual(re.findall(r'data-youtube-src="[^"]+/embed/([^?]+)\?', section), [v["id"] for v in videos])
+            self.assertEqual(re.findall(r'data-youtube-title="([^"]+)"', section), [v["title"] for v in videos])
+
+    def test_opening_and_adama_gallery_order(self) -> None:
+        def players(page: str) -> list[str]:
+            return re.findall(r'data-youtube-src="[^"]+/embed/([^?]+)\?', page)
+
+        site = CITY_ROOT.parent
+        home = (site / "index.html").read_text(encoding="utf-8")
+        gallery = (site / "video/index.html").read_text(encoding="utf-8")
+        adama = (site / "video/hatuna-haredit-adama-ashdod/index.html").read_text(encoding="utf-8")
+        cards = re.findall(r'class="home-video-card" href="[^"]+watch=([^#]+)#', home)
+        self.assertEqual(players(home)[0], OPENING_VIDEO["id"])
+        self.assertEqual(cards[0], "lY5yt_Ja710")
+        self.assertEqual(players(gallery), [OPENING_VIDEO["id"], *cards])
+        self.assertEqual(len(set(players(gallery))), len(players(gallery)))
+        self.assertEqual(players(adama), ["lY5yt_Ja710", "ZF6_Evuc2zY"])
 
     def test_canonical_and_structured_city_data_remain_aligned(self) -> None:
         for city in CITY_DATA:

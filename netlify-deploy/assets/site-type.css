@@ -1,0 +1,38 @@
+@font-face {
+  font-family: "Secular One";
+  src: url("fonts/secular-one-hebrew-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: Rubik;
+  src: url("fonts/rubik-hebrew-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+
+@font-face {
+  font-family: Rubik;
+  src: url("fonts/rubik-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+body {
+  font-family: Rubik, Arial, sans-serif;
+  --heading-font: "Secular One", Rubik, Arial, sans-serif;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+body.a11y-readable-font,
+body:has(#a11y-readable-font:checked) { --heading-font: inherit; }
+
+h1, h2, h3 {
+  font-family: var(--heading-font);
+  font-synthesis: none;
+  text-wrap: balance;
+}

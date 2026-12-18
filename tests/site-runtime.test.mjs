@@ -8,6 +8,40 @@ const source = (path) => readFileSync(new URL(path, site), "utf8");
 const pages = readdirSync(site, { recursive: true }).filter((path) => path.endsWith(".html"));
 const scripts = (html) => [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
 
+test("all pages share the night theme, local fonts and wordmark; video pages keep a compact intro", () => {
+  const artwork = (page) => page.match(/<div class="hero-bg"[\s\S]*?<h1/)[0]
+    .replaceAll("\r\n", "\n").replace(/(?:\.\.\/)+assets\//g, "assets/");
+  const home = artwork(source("index.html"));
+  for (const path of pages) {
+    const page = source(path);
+    assert.match(page, /href="\/assets\/site-type\.css/, path);
+    assert.doesNotMatch(page, /fonts\.googleapis\.com/, path);
+    assert.match(page, /href="\/assets\/atlantis-hero\.css/, path);
+    assert.equal(page.match(/class="hero-wordmark"/g)?.length, 1, path);
+    assert.doesNotMatch(page, /<a class="seo-call-float"[^>]*>\s*<\/a>/, path);
+    if (/^video[\\/]/.test(path)) {
+      assert.match(page, /class="hero-copy video-brand"/, path);
+      assert.doesNotMatch(page, /class="hero-bg"/, path);
+    } else {
+      assert.equal(artwork(page), home, path);
+    }
+  }
+});
+
+test("event directory opens the categories and every bar mitzvah page plays both Odel clips once", () => {
+  const directory = source("index.html").match(/<section class="event-directory"[\s\S]*?<\/section>/)[0];
+  assert.deepEqual([...directory.matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), ["חתונות/", "חינות/", "בר-מצווה/"]);
+  const barPages = pages.filter(path => /^(בר-מצווה|שירותים\/(דיגיי-לבר-מצווה-דתית|בר-מצווה)|video\/bar-mitzvah-[^/]+)\//.test(path.replaceAll("\\", "/")));
+  assert.ok(barPages.length >= 132);
+  for (const path of barPages) {
+    const html = source(path);
+    const players = [...html.matchAll(/data-youtube-src="[^"]+\/embed\/([\w-]+)\?/g)].map(m => m[1]);
+    assert.deepEqual(players.filter(id => ["72rSidemhT8", "ucN7UIWGLsw"].includes(id)), ["72rSidemhT8", "ucN7UIWGLsw"], path);
+    assert.doesNotMatch(html, /\?watch=(72rSidemhT8|ucN7UIWGLsw)#/, path);
+    if (!path.includes("bar-mitzvah-odel-")) assert.ok(players.includes("136tPMHRPek"), path);
+  }
+});
+
 test("music gallery only animates in view and lets visitors pause and resume", () => {
   const { document, context } = environment();
   const gallery = element(document), motion = element(document);
@@ -30,6 +64,30 @@ test("music gallery only animates in view and lets visitors pause and resume", (
   assert.equal(motion.attributes["aria-pressed"], "false");
   visibility([{ isIntersecting: false }]);
   assert.equal(gallery.classList.contains("is-in-view"), false);
+});
+
+test("music shuffle opens one of the four featured YouTube links without repeating the last choice", () => {
+  const { document, context } = environment();
+  const gallery = element(document), shuffle = element(document);
+  const html = source("index.html");
+  const ids = [...html.matchAll(/class="music-card" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]+)/g)].map(match => match[1]);
+  assert.deepEqual(ids, ["3-ojizyuumM", "ZsoNgWd1EzE", "6pqV6kxCv-k", "xde4y7aQ5yQ"]);
+  const cards = ids.map(() => element(document));
+  const opened = [];
+  cards.forEach((card, index) => {
+    card.click = () => { opened.push(index); card.emit("click"); };
+  });
+  document.querySelector = () => gallery;
+  gallery.querySelector = selector => selector === ".music-shuffle" ? shuffle : element(document);
+  gallery.querySelectorAll = () => cards;
+  context.Math = { floor: Math.floor, random: () => 0 };
+  vm.runInNewContext(source("assets/music-gallery.js"), context);
+  assert.deepEqual(opened, []);
+  cards[0].click();
+  shuffle.emit("click");
+  shuffle.emit("click");
+  assert.deepEqual(opened, [0, 1, 0]);
+  assert.deepEqual(cards.filter(card => card.classList.contains("is-selected")), [cards[0]]);
 });
 
 function element(document) {
@@ -196,9 +254,12 @@ test("gallery preserves the keyboard target on timer ticks and close; reduced mo
     return node;
   };
   let reduced = false;
-  context.matchMedia = () => ({ matches: reduced });
+  const mobile = element(document);
+  mobile.matches = false;
+  context.matchMedia = (query) => query === "(max-width: 720px)" ? mobile : { matches: reduced };
   vm.runInNewContext(source("assets/gallery-wall.js"), context);
   const positions = () => figures.map((figure) => figure.dataset.position);
+  const delays = () => [...timers.values()].map((timer) => timer.delay);
   const trigger = figures[6]; // The edge card previously became hidden when close advanced the wall.
   trigger.focus();
   const before = positions();
@@ -219,6 +280,28 @@ test("gallery preserves the keyboard target on timer ticks and close; reduced mo
   reduced = false;
   document.emit("scroll");
   assert.notDeepEqual(positions(), before, "ordinary scroll navigation remains available");
+
+  const afterScroll = positions();
+  mobile.matches = true;
+  mobile.emit("change");
+  assert.deepEqual(delays(), [3000]);
+  context.scrollY += 220;
+  document.emit("scroll");
+  assert.deepEqual(positions(), afterScroll, "vertical scrolling must not advance mobile photos");
+  const row = wall.children.find((node) => node.className === "gallery-3d-row");
+  const [previousTimer] = timers.keys();
+  row.emit("pointerdown", { pointerType: "touch", clientX: 210 });
+  row.emit("pointerup", { pointerType: "touch", clientX: 80 });
+  assert.notDeepEqual(positions(), afterScroll);
+  assert.equal(timers.has(previousTimer), false, "a swipe gives the new photo a full interval");
+  assert.deepEqual(delays(), [3000]);
+  wall.emit("keydown", { key: "Enter", target: trigger, preventDefault() {}, stopImmediatePropagation() {} });
+  assert.deepEqual(delays(), [3000]);
+  mobile.matches = false;
+  mobile.emit("change");
+  assert.deepEqual(delays(), [2400]);
+  close.emit("click");
+  assert.deepEqual(delays(), [2800]);
 });
 
 test("video strip keeps native lazy images and manual arrows with reduced motion", () => {

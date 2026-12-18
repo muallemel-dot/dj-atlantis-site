@@ -234,7 +234,7 @@ h2, .wide-video-title { font-weight: 700; line-height: 1.13; }
   display: block;
   padding: 20px max(108px, (100% - 1020px) / 2) 92px;
 }
-.site-footer nav, .seo-directory-row {
+.site-footer nav, .seo-directory-row:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: 0;
@@ -244,6 +244,29 @@ h2, .wide-video-title { font-weight: 700; line-height: 1.13; }
   border-bottom: 1px solid var(--edge);
   color: var(--text);
 }
+.footer-accessibility { margin-top: 8px; }
+.site-footer .footer-accessibility summary { width: fit-content; margin-inline: auto; padding-inline: 16px; }
+.footer-copyright {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline-start: 12px;
+  font-size: .875em;
+  color: var(--muted);
+  text-align: center;
+}
+.footer-copyright bdi { white-space: nowrap; }
+.footer-copyright button {
+  margin-inline-start: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.footer-copyright button:is(:focus-visible, :hover, [aria-expanded="true"]) { color: var(--ice); }
 .seo-directory-row { margin-top: 8px; background: none; }
 .site-footer .seo-directory-row > section { padding: 0; border: 0; background: none; }
 .site-footer nav a, .seo-directory-row > * { flex: 1 0 auto; }
@@ -288,13 +311,13 @@ h2, .wide-video-title { font-weight: 700; line-height: 1.13; }
 .site-footer details[open] > summary::after { transform: rotate(225deg); }
 .site-footer .seo-link-grid a:is(:hover, :focus-visible) { color: var(--ink); background: var(--primary-fill); }
 
-/* Keep the six controls in place while their panels open below the row. */
+/* Keep the directory controls in place while their panels open below the row. */
 @supports selector(details::details-content) {
   .seo-directory-row > section, .seo-directory-row details { display: contents; }
   .seo-directory-row summary { flex: 1 0 auto; }
   .seo-directory-row details::details-content { order: 1; flex-basis: 100%; min-width: 0; }
   .seo-directory-row details:not([open])::details-content { display: none; }
-  .site-footer details[open] > summary { margin-bottom: 0; }
+  .seo-directory-row details[open] > summary { margin-bottom: 0; }
   .seo-directory-row details[open]::details-content { margin-block: 18px; }
 }
 

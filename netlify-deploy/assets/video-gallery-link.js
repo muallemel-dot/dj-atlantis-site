@@ -6,7 +6,9 @@
     const cards = [...strip.querySelectorAll(".home-video-card")];
     let active = 0;
     let autoplay = null;
-    let pointerX = null;
+    let inView = !("IntersectionObserver" in window);
+    let hovering = false;
+    let pointer = null;
     let dragged = false;
     const previous = document.querySelector(".video-strip-prev");
     const next = document.querySelector(".video-strip-next");
@@ -28,7 +30,7 @@
         card.style.setProperty("--video-pointer", visible ? "auto" : "none");
         card.style.setProperty("--video-display", visible ? "block" : "none");
         card.style.zIndex = String(10 - depth);
-        card.tabIndex = visible ? 0 : -1;
+        card.tabIndex = position === 0 ? 0 : -1;
         card.setAttribute("aria-hidden", String(!visible));
       });
     };
@@ -40,7 +42,7 @@
 
     const startAutoplay = () => {
       stopAutoplay();
-      if (reducedMotion()) return;
+      if (!inView || hovering || pointer || reducedMotion()) return;
       autoplay = setInterval(() => {
         if (document.hidden || reducedMotion() || strip.contains(document.activeElement)) return;
         active = (active + 1) % cards.length;
@@ -56,28 +58,74 @@
 
     strip.classList.add("is-3d");
     render();
-    startAutoplay();
-    strip.addEventListener("pointerenter", stopAutoplay);
-    strip.addEventListener("pointerleave", startAutoplay);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([entry]) => {
+        inView = entry.intersectionRatio >= 0.5;
+        startAutoplay();
+      }, { threshold: 0.5 }).observe(strip);
+    } else {
+      startAutoplay();
+    }
+    strip.addEventListener("pointerenter", (event) => {
+      hovering = event.pointerType === "mouse";
+      stopAutoplay();
+    });
+    strip.addEventListener("pointerleave", () => {
+      hovering = false;
+      startAutoplay();
+    });
     strip.addEventListener("focusin", stopAutoplay);
     strip.addEventListener("focusout", startAutoplay);
-    previous?.addEventListener("click", () => move(1));
-    next?.addEventListener("click", () => move(-1));
-    strip.addEventListener("pointerdown", (event) => {
-      if (event.pointerType !== "mouse") pointerX = event.clientX;
+    strip.addEventListener("intro-ended", () => {
+      if (pointer || strip.contains(document.activeElement) || reducedMotion()) return;
+      active = 0;
+      render();
+      startAutoplay();
     });
-    strip.addEventListener("pointerup", (event) => {
-      if (pointerX === null || event.pointerType === "mouse") return;
-      const distance = event.clientX - pointerX;
-      pointerX = null;
-      if (Math.abs(distance) <= 48) return;
-      dragged = true;
-      move(distance < 0 ? 1 : -1);
-      setTimeout(() => { dragged = false; }, 0);
-    });
-    strip.addEventListener("click", (event) => {
-      if (!dragged) return;
+    previous?.addEventListener("click", () => move(-1));
+    next?.addEventListener("click", () => move(1));
+    strip.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
+      move(event.key === "ArrowLeft" ? 1 : -1);
+      cards[active].focus({ preventScroll: true });
+    });
+    strip.addEventListener("dragstart", (event) => event.preventDefault());
+    strip.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      if (event.pointerType === "mouse") event.preventDefault();
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      dragged = false;
+      stopAutoplay();
+      event.target.setPointerCapture(event.pointerId);
+    });
+    strip.addEventListener("pointermove", (event) => {
+      if (event.pointerId !== pointer?.id) return;
+      const dx = event.clientX - pointer.x;
+      if (!dragged) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(event.clientY - pointer.y)) return;
+        dragged = true;
+        strip.classList.add("is-dragging");
+      }
+      strip.style.setProperty("--drag-x", dx + "px");
+    });
+    const finishDrag = (event) => {
+      if (event.pointerId !== pointer?.id) return;
+      const dx = event.clientX - pointer.x;
+      pointer = null;
+      strip.classList.remove("is-dragging");
+      strip.style.removeProperty("--drag-x");
+      if (dragged && event.type === "pointerup" && Math.abs(dx) >= 36) {
+        move(dx < 0 ? 1 : -1);
+      } else {
+        startAutoplay();
+      }
+    };
+    strip.addEventListener("pointerup", finishDrag);
+    strip.addEventListener("pointercancel", finishDrag);
+    strip.addEventListener("lostpointercapture", finishDrag);
+    strip.addEventListener("click", (event) => {
+      if (dragged && event.detail) event.preventDefault();
     });
   }
 
@@ -112,4 +160,8 @@
   selectedCard.querySelector(".event-tags")?.remove();
   selectedLink.replaceWith(featuredLink);
   featured.querySelector(".featured-copy").append(selectedLink);
+
+  // Keep the remaining recommendations ahead of the original opener.
+  const picks = [...selectedCard.parentElement.children].slice(0, 4);
+  if (picks.includes(selectedCard)) picks[picks.length - 1].after(selectedCard);
 })();

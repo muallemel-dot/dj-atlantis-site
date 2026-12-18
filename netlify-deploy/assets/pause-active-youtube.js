@@ -59,6 +59,10 @@
           if (document.hidden) pauseIfPlaying(frame);
         },
         onStateChange(event) {
+          if (event.data === window.YT.PlayerState.ENDED) {
+            frame.closest('section')?.querySelector('.home-video-strip')?.dispatchEvent(new Event('intro-ended'));
+            return;
+          }
           if (event.data !== window.YT.PlayerState.PLAYING && event.data !== window.YT.PlayerState.BUFFERING) return;
           frames.forEach((otherFrame) => {
             if (otherFrame !== frame) pauseIfPlaying(otherFrame);

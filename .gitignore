@@ -37,7 +37,11 @@ yossi-style-*.png
 # Local source experiments; netlify-deploy is the current site
 /assets/
 /data/competitors/
-/scripts/
+/scripts/*
+!/scripts/city_videos.py
+!/scripts/build-wedding-city-pages.py
+!/scripts/build-hena-city-pages.py
+!/scripts/build-bar-mitzvah-city-pages.py
 /tests/*
 !/tests/site-runtime.test.mjs
 !/tests/test_site_seo.py

@@ -39,7 +39,7 @@ function setup(withObserver) {
     constructor(callback) { intersectionCallback = callback; }
     observe() {}
   };
-  vm.runInNewContext(source, { document, window, setTimeout, clearTimeout, URL });
+  vm.runInNewContext(source, { document, window, setTimeout, clearTimeout, URL, Event });
   assert.equal(new URL(directFrame.src).searchParams.get('origin'), window.location.origin);
   window.registerActiveYouTube(directFrame);
   class Player {
@@ -53,7 +53,7 @@ function setup(withObserver) {
     pauseVideo() { this.state = 2; this.pauseCount += 1; }
     start(state = 1) { this.state = state; this.events.onStateChange({ data: state, target: this }); }
   }
-  window.YT = { Player, PlayerState: { PLAYING: 1, BUFFERING: 3 } };
+  window.YT = { Player, PlayerState: { ENDED: 0, PLAYING: 1, BUFFERING: 3 } };
   window.onYouTubeIframeAPIReady();
   const first = playerByFrame.get(directFrame);
   first.events.onReady();
@@ -70,6 +70,12 @@ function setup(withObserver) {
 
 for (const withObserver of [true, false]) {
   const t = setup(withObserver);
+  const strip = new EventTarget();
+  let ended = 0;
+  strip.addEventListener('intro-ended', () => ended++);
+  t.directFrame.closest = () => ({ querySelector: selector => selector === '.home-video-strip' ? strip : null });
+  t.first.start(0);
+  assert.equal(ended, 1);
   t.visibility(0.2);
   t.first.start();
   t.flush();

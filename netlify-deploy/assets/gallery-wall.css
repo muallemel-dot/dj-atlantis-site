@@ -404,11 +404,20 @@ body.a11y-reduced-motion .gallery-carousel-card {
   transform: translate(-40%, -50%);
 }
 
+.home-video-strip.is-3d {
+  overflow: clip;
+}
+
 .home-video-strip.is-3d .home-video-strip-stage {
   position: absolute;
   inset: 0;
   display: block;
   overflow: hidden;
+  /* The 3D cards use transforms. Native scroll snapping would shift their center. */
+  overflow: clip;
+  scroll-snap-type: none;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
   transform-style: preserve-3d;
 }
 
@@ -421,9 +430,14 @@ body.a11y-reduced-motion .gallery-carousel-card {
   opacity: var(--video-opacity, 0);
   visibility: var(--video-visibility, hidden);
   pointer-events: var(--video-pointer, none);
-  transform: translate(-50%, -50%) translateX(var(--video-x, 0)) translateZ(var(--video-z, -280px)) rotateY(var(--video-rotate, 0deg)) scale(var(--video-scale, 0.5));
-  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 420ms ease, filter 260ms ease;
+  transform: translate(-50%, -50%) translateX(calc(var(--video-x, 0%) + clamp(-75%, var(--drag-x, 0px), 75%))) translateZ(var(--video-z, -280px)) rotateY(var(--video-rotate, 0deg)) scale(var(--video-scale, 0.5));
+  transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 280ms ease, filter 260ms ease;
   transform-style: preserve-3d;
+}
+
+.home-video-strip.is-dragging .home-video-card {
+  transition: none;
+  cursor: grabbing;
 }
 
 .home-video-strip.is-3d .home-video-card[data-position="0"] {

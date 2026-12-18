@@ -6,12 +6,13 @@ from html import escape, unescape
 from pathlib import Path
 from urllib.parse import quote
 
+from city_videos import catalogue, video_section
+
 ROOT = Path(__file__).resolve().parents[1]
 PUBLISH_ROOT = ROOT / "netlify-deploy"
 ASHDOD = PUBLISH_ROOT / "ערים" / "דיגיי-תקליטן-חרדי-דתי-לאומי-אשדוד" / "index.html"
 HOME = PUBLISH_ROOT / "index.html"
 DATA = ROOT / "data" / "city-template-data.json"
-VIDEO_DATA = ROOT / "data" / "city-event-videos.json"
 DEFAULT_FAQS = [
     ("האם חייבים להכין רשימת שירים מלאה?", "לא. מספיק לשתף כמה שירים חשובים, סגנונות רצויים ודברים שלא מתאימים לכם. מכאן אני בונה כיוון מקצועי ומשאיר גמישות למה שקורה באירוע."),
     ("איך מתכוננים יחד לחתונה?", "מתחילים בפנייה עם תאריך, מקום וסוג האירוע. בחתונות אני נפגש איתכם פנים אל פנים כדי להכיר ולדבר על הטעם המוזיקלי ועל הדברים שחשוב לכם לשמור עליהם."),
@@ -132,49 +133,6 @@ def load_city_data() -> list[dict]:
     return json.loads(DATA.read_text(encoding="utf-8")) if DATA.is_file() else snapshot_city_data()
 
 
-def homepage_videos(home: str, cities: list[dict]) -> tuple[str, dict[str, list[dict]]]:
-    items = []
-    featured_match = re.search(r'<div class="wide-video-box">.*?</div>', home, re.I | re.S)
-    if not featured_match:
-        raise RuntimeError("סרטון הכותרת של דף הבית לא נמצא")
-    featured = featured_match.group(0)
-    button = re.search(r'data-youtube-src="[^"]*?/embed/([^?&"]+)[^"]*"[^>]*data-youtube-title="([^"]+)"', featured, re.I | re.S)
-    if not button:
-        raise RuntimeError("פרטי סרטון הכותרת של דף הבית לא נמצאו")
-    items.append({"id": button.group(1), "title": unescape(button.group(2))})
-    for card in re.findall(r'<a class="home-video-card".*?</a>', home, re.I | re.S):
-        video_id = re.search(r'[?&]watch=([^&#"]+)', card)
-        title = re.search(r'<img[^>]+alt="([^"]+)"', card, re.I)
-        if video_id and title:
-            items.append({"id": video_id.group(1), "title": unescape(title.group(1))})
-
-    mapping = {city["name"]: [] for city in cities}
-    available = {(item["id"], item["title"]) for item in items}
-    configured = json.loads(VIDEO_DATA.read_text(encoding="utf-8"))["cities"]
-    for city, videos in configured.items():
-        if city not in mapping:
-            raise RuntimeError(f"עיר לא מוכרת בנתוני הסרטונים: {city}")
-        for video in videos:
-            if video.get("featured"):
-                mapping[city].append(items[0])
-                continue
-            item = {"id": video["id"], "title": video["title"]}
-            if (item["id"], item["title"]) not in available:
-                raise RuntimeError(f"הסרטון אינו תואם לגלריה הראשית: {city} / {item['id']}")
-            mapping[city].append(item)
-    return featured, mapping
-
-
-def video_frame(item: dict) -> str:
-    video_id = escape(item["id"])
-    title = escape(item["title"])
-    return f'''<div class="ashdod-video-frame">
-          <button class="youtube-facade" type="button" data-youtube-src="https://www.youtube-nocookie.com/embed/{video_id}?rel=0&amp;playsinline=1" data-youtube-title="{title}" aria-label="הפעלת הסרטון: {title}">
-            <img src="https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" width="480" height="360" alt="{title}" loading="lazy" decoding="async"><span class="youtube-facade-play" aria-hidden="true"></span><span class="youtube-facade-caption" aria-hidden="true">לחצו להפעלה</span>
-          </button>
-        </div>'''
-
-
 def shared_city_copy(city: dict, source: dict) -> dict:
     """Use the approved Ofra copy everywhere; only the city name may change."""
     rendered = dict(city)
@@ -190,7 +148,7 @@ def shared_city_copy(city: dict, source: dict) -> dict:
     return rendered
 
 
-def build(CITY: dict, template: str, home: str, featured_video: str, video_mapping: dict[str, list[dict]]) -> str:
+def build(CITY: dict, template: str, home: str, catalog: tuple) -> str:
     page = re.sub(r'\s*<!-- (?:shared-city-template|city-template-pilot):.*?-->', '', template, flags=re.I)
     SLUG = CITY["slug"]
     city = CITY["name"]
@@ -282,29 +240,7 @@ def build(CITY: dict, template: str, home: str, featured_video: str, video_mappi
     </section>'''
     page = replace_one(page, r'<section class="hero ashdod-hero".*?</section>', hero, "hero")
 
-    video_strip = home_fragment(home, '<div class="home-video-strip"')
-    video_strip = re.sub(r"[ \t]+(?=\n)", "", video_strip).rstrip()
-    video_strip = video_strip.replace('href="video/', 'href="../../video/')
-    local_videos = video_mapping.get(city, [])[:2]
-    video_title = f"מוזיקה ואווירה לאירועים ב־{city}"
-    video_intro = f"מתכננים אירוע באזור {city}? קבלו טעימה מהמוזיקה ומהאווירה שאני מביא לרחבה. הסרטונים הבאים מציגים אירועים מהאולמות וגני אירועים הטובים בארץ."
-    if local_videos:
-        frames = "".join(video_frame(item) for item in local_videos)
-        video_kicker = "תיעוד מהאירועים שלי"
-    else:
-        frames = f'<div class="ashdod-video-frame" style="grid-column:1/-1">{featured_video}</div>'
-        video_kicker = "גלריית אירועים"
-    gallery = f'      <div class="ashdod-video-list">{frames}</div>'
-    gallery += f'\n      {video_strip}'
-    videos = f'''<section class="section ashdod-section" id="event-video" aria-labelledby="event-video-title">
-      <div class="ashdod-section-head">
-        <p class="kicker">{video_kicker}</p>
-        <h2 id="event-video-title">{escape(video_title)}</h2>
-        <p>{escape(video_intro)}</p>
-      </div>
-{gallery}
-    </section>'''
-    page = page_section(page, "event-video", videos)
+    page = page_section(page, "event-video", video_section(catalog, city, "cities"))
 
     fit = f'''<section class="section ashdod-section" id="fit" aria-labelledby="fit-title">
       <div class="ashdod-section-head"><p class="kicker">התאמה לפני הכול</p><h2 id="fit-title">המוזיקה צריכה להרגיש שלכם</h2></div>
@@ -377,12 +313,12 @@ if __name__ == "__main__":
     cities = load_city_data()
     template = ASHDOD.read_text(encoding="utf-8")
     home = HOME.read_text(encoding="utf-8")
-    featured, mapping = homepage_videos(home, cities)
+    catalog = catalogue(home)
     shared_copy = next(city for city in cities if city["name"] == "עפרה")
     local_city_count = 0
     for city in cities:
-        rendered = build(shared_city_copy(city, shared_copy), template, home, featured, mapping)
-        local_city_count += bool(mapping.get(city["name"]))
+        rendered = build(shared_city_copy(city, shared_copy), template, home, catalog)
+        local_city_count += any(v["city"] == city["name"] for v in catalog[0].values())
         output = PUBLISH_ROOT / "ערים" / city["slug"] / "index.html"
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(rendered, encoding="utf-8")
